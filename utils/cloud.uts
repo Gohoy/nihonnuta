@@ -1,0 +1,79 @@
+/**
+ * 云开发工具函数
+ */
+
+/**
+ * 调用云函数
+ * @param name 云函数名称
+ * @param data 传递给云函数的数据
+ * @returns Promise<T> 云函数返回结果
+ */
+export function callCloudFunction<T>(
+  name: string,
+  data: UTSJSONObject | null = null
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    uniCloud.callFunction<T>({
+      name: name,
+      data: data
+    } as UniCloudCallFunctionOptions).then((res) => {
+      const result = res.result
+      // 检查云函数返回的 success 字段
+      if (result != null) {
+        const resultObj = result as UTSJSONObject
+        if (resultObj.getBoolean('success') == false) {
+          const errorMsg = resultObj.getString('error') ?? '云函数调用失败'
+          reject(new Error(errorMsg))
+        } else {
+          resolve(result)
+        }
+      } else {
+        reject(new Error('云函数返回结果为空'))
+      }
+    }).catch((err: any | null) => {
+      console.error('云函数调用失败:', err)
+      reject(err)
+    })
+  })
+}
+
+/**
+ * 上传文件到云存储
+ * @param filePath 本地文件路径
+ * @param cloudPath 云存储路径
+ * @returns Promise<string> 文件ID
+ */
+export function uploadFile(
+  filePath: string,
+  cloudPath: string
+): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    uniCloud.uploadFile({
+      cloudPath: cloudPath,
+      filePath: filePath
+    } as UniCloudUploadFileOptions).then((res) => {
+      resolve(res.fileID)
+    }).catch((err: any | null) => {
+      console.error('文件上传失败:', err)
+      reject(err)
+    })
+  })
+}
+
+/**
+ * 从云存储下载文件
+ * @param fileID 云存储文件ID
+ * @returns Promise<string> 本地临时文件路径
+ */
+export function downloadFile(fileID: string): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    uniCloud.downloadFile({
+      fileID: fileID
+    } as UniCloudDownloadFileOptions).then((res) => {
+      resolve(res.tempFilePath)
+    }).catch((err: any | null) => {
+      console.error('文件下载失败:', err)
+      reject(err)
+    })
+  })
+}

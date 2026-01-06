@@ -1,0 +1,270 @@
+<template>
+	<view class="index-page">
+		<!-- 搜索框 -->
+		<view class="search-container">
+			<input
+				class="search-input"
+				v-model="searchKeyword"
+				placeholder="搜索歌曲名或歌手"
+				@confirm="handleSearch"
+				@input="handleInput"
+			/>
+			<button class="search-btn" @click="handleSearch">搜索</button>
+		</view>
+
+		<!-- 加载状态 -->
+		<view v-if="loading" class="loading-container">
+			<text>搜索中...</text>
+		</view>
+
+		<!-- 错误提示 -->
+		<view v-if="error" class="error-container">
+			<text>{{ error }}</text>
+		</view>
+
+		<!-- 搜索结果 -->
+		<view v-if="!loading && !error && searchResults.length > 0" class="results-container">
+			<view class="result-header">
+				<text>找到 {{ songCount }} 首歌曲</text>
+			</view>
+			<view
+				v-for="song in searchResults"
+				:key="song.id"
+				class="song-item"
+				@click="goToSong(song.id)"
+			>
+				<view class="song-info">
+					<text class="song-name">{{ song.name }}</text>
+					<text class="song-artist">{{ song.artist }}</text>
+					<text v-if="song.album" class="song-album">{{ song.album }}</text>
+				</view>
+				<view class="song-action">
+					<text class="icon">→</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 空状态 -->
+		<view v-if="!loading && !error && searchResults.length === 0 && hasSearched" class="empty-container">
+			<text>未找到相关歌曲</text>
+		</view>
+
+		<!-- 热门推荐 -->
+		<view v-if="!hasSearched" class="recommend-container">
+			<view class="recommend-header">
+				<text>热门推荐</text>
+			</view>
+			<view
+				v-for="song in recommendSongs"
+				:key="song.id"
+				class="song-item"
+				@click="goToSong(song.id)"
+			>
+				<view class="song-info">
+					<text class="song-name">{{ song.name }}</text>
+					<text class="song-artist">{{ song.artist }}</text>
+				</view>
+				<view class="song-action">
+					<text class="icon">→</text>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+import { ref, onMounted } from 'vue'
+import { Song } from '../../types/index.uts'
+import { callCloudFunction } from '../../utils/cloud.uts'
+
+/**
+ * 搜索结果类型
+ */
+type SearchResult = {
+	songs: Song[]
+	songCount: number
+}
+
+const searchKeyword = ref<string>('')
+const searchResults = ref<Song[]>([])
+const songCount = ref<number>(0)
+const loading = ref<boolean>(false)
+const error = ref<string | null>(null)
+const hasSearched = ref<boolean>(false)
+
+// 热门推荐歌曲
+const recommendSongs = ref<Song[]>([
+	{ id: 123456, name: '夜に駆ける', artist: 'YOASOBI', album: null, duration: null, audioUrl: null },
+	{ id: 123457, name: 'Lemon', artist: '米津玄師', album: null, duration: null, audioUrl: null },
+	{ id: 123458, name: '紅蓮華', artist: 'LiSA', album: null, duration: null, audioUrl: null }
+])
+
+/**
+ * 搜索歌曲
+ */
+function handleSearch(): void {
+	if (searchKeyword.value.trim().length == 0) {
+		uni.showToast({
+			title: '请输入搜索关键词',
+			icon: 'none'
+		})
+		return
+	}
+
+	loading.value = true
+	error.value = null
+	hasSearched.value = true
+
+	const data = {
+		keywords: searchKeyword.value,
+		limit: 20
+	} as UTSJSONObject
+
+	callCloudFunction<SearchResult>('search', data).then((result: SearchResult) => {
+		searchResults.value = result.songs ?? []
+		songCount.value = result.songCount ?? 0
+	}).catch((err: any | null) => {
+		if (err != null) {
+			error.value = (err as Error).message ?? '搜索失败'
+		} else {
+			error.value = '搜索失败'
+		}
+		console.error('搜索失败:', err)
+	}).finally(() => {
+		loading.value = false
+	})
+}
+
+/**
+ * 输入处理
+ */
+function handleInput(): void {
+	// 可以在这里添加实时搜索逻辑
+}
+
+/**
+ * 跳转到歌曲详情页
+ */
+function goToSong(songId: number): void {
+	uni.navigateTo({
+		url: `/pages/song/song?songId=${songId}`
+	})
+}
+
+onMounted(() => {
+	// 可以加载热门推荐
+})
+</script>
+
+<style scoped>
+.index-page {
+	min-height: 100vh;
+	background-color: #f5f5f5;
+	padding: 20rpx;
+}
+
+.search-container {
+	display: flex;
+	flex-direction: row;
+	gap: 20rpx;
+	margin-bottom: 30rpx;
+	background: #ffffff;
+	padding: 20rpx;
+	border-radius: 16rpx;
+}
+
+.search-input {
+	flex: 1;
+	height: 80rpx;
+	padding: 0 20rpx;
+	background: #f5f5f5;
+	border-radius: 8rpx;
+	font-size: 28rpx;
+}
+
+.search-btn {
+	width: 120rpx;
+	height: 80rpx;
+	line-height: 80rpx;
+	background: #007aff;
+	color: #ffffff;
+	border-radius: 8rpx;
+	font-size: 28rpx;
+	padding: 0;
+}
+
+.loading-container,
+.error-container,
+.empty-container {
+	text-align: center;
+	padding: 100rpx 0;
+	color: #999999;
+	font-size: 28rpx;
+}
+
+.error-container {
+	color: #ff3b30;
+}
+
+.results-container,
+.recommend-container {
+	background: #ffffff;
+	border-radius: 16rpx;
+	overflow: hidden;
+}
+
+.result-header,
+.recommend-header {
+	padding: 24rpx;
+	border-bottom: 1rpx solid #f0f0f0;
+	font-size: 28rpx;
+	font-weight: bold;
+	color: #333333;
+}
+
+.song-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 24rpx;
+	border-bottom: 1rpx solid #f0f0f0;
+}
+
+.song-item:last-child {
+	border-bottom: none;
+}
+
+.song-info {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 8rpx;
+}
+
+.song-name {
+	font-size: 32rpx;
+	color: #333333;
+	font-weight: 500;
+}
+
+.song-artist {
+	font-size: 26rpx;
+	color: #999999;
+}
+
+.song-album {
+	font-size: 24rpx;
+	color: #cccccc;
+}
+
+.song-action {
+	width: 60rpx;
+	text-align: center;
+}
+
+.icon {
+	font-size: 32rpx;
+	color: #cccccc;
+}
+</style>

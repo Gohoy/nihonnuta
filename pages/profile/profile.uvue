@@ -1,0 +1,358 @@
+<template>
+	<view class="profile-page">
+		<!-- 用户信息 -->
+		<view class="user-section">
+			<image class="avatar" :src="userInfo.avatar || '/static/logo.png'" mode="aspectFill"></image>
+			<text class="nickname">{{ userInfo.nickname || '未登录' }}</text>
+			<text v-if="userInfo.level" class="level">日语等级: {{ userInfo.level }}</text>
+		</view>
+
+		<!-- 设置项 -->
+		<view class="settings-section">
+			<view class="setting-item" @click="handleSetting('furigana')">
+				<text class="setting-label">显示注音</text>
+				<switch :checked="settings.showFurigana" @change="toggleFurigana" />
+			</view>
+			<view class="setting-item" @click="handleSetting('autoPlay')">
+				<text class="setting-label">自动播放</text>
+				<switch :checked="settings.autoPlay" @change="toggleAutoPlay" />
+			</view>
+		</view>
+
+		<!-- 功能列表 -->
+		<view class="menu-section">
+			<view class="menu-item" @click="goToVocabulary">
+				<text class="menu-icon">📚</text>
+				<text class="menu-label">我的生词本</text>
+				<text class="menu-arrow">→</text>
+			</view>
+			<view class="menu-item" @click="goToStudy">
+				<text class="menu-icon">📖</text>
+				<text class="menu-label">开始学习</text>
+				<text class="menu-arrow">→</text>
+			</view>
+			<view class="menu-item" @click="showAbout">
+				<text class="menu-icon">ℹ️</text>
+				<text class="menu-label">关于我们</text>
+				<text class="menu-arrow">→</text>
+			</view>
+			<view class="menu-item" @click="showCopyright">
+				<text class="menu-icon">©️</text>
+				<text class="menu-label">版权声明</text>
+				<text class="menu-arrow">→</text>
+			</view>
+		</view>
+
+		<!-- 统计信息 -->
+		<view class="stats-section">
+			<view class="stat-item">
+				<text class="stat-value">{{ stats.totalWords }}</text>
+				<text class="stat-label">总生词</text>
+			</view>
+			<view class="stat-item">
+				<text class="stat-value">{{ stats.studyDays }}</text>
+				<text class="stat-label">学习天数</text>
+			</view>
+			<view class="stat-item">
+				<text class="stat-value">{{ stats.masteredWords }}</text>
+				<text class="stat-label">已掌握</text>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+import { ref, onMounted } from 'vue'
+import { useVocabulary } from '../../composables/useVocabulary.uts'
+import { callCloudFunction } from '../../utils/cloud.uts'
+import { User } from '../../types/index.uts'
+
+/**
+ * 用户信息类型
+ */
+type UserInfoData = {
+	nickname: string
+	avatar: string
+	level: string
+}
+
+/**
+ * 设置类型
+ */
+type SettingsData = {
+	showFurigana: boolean
+	autoPlay: boolean
+}
+
+/**
+ * 统计数据类型
+ */
+type StatsData = {
+	totalWords: number
+	studyDays: number
+	masteredWords: number
+}
+
+/**
+ * 云函数返回的用户数据类型
+ */
+type UserResult = {
+	user: User | null
+}
+
+const { stats: vocabStats } = useVocabulary()
+
+const userInfo = ref<UserInfoData>({
+	nickname: '',
+	avatar: '',
+	level: 'N3'
+})
+
+const settings = ref<SettingsData>({
+	showFurigana: true,
+	autoPlay: false
+})
+
+const stats = ref<StatsData>({
+	totalWords: 0,
+	studyDays: 0,
+	masteredWords: 0
+})
+
+/**
+ * 切换注音显示
+ */
+function toggleFurigana(e: UniSwitchChangeEvent): void {
+	settings.value.showFurigana = e.detail.value
+	uni.setStorageSync('showFurigana', e.detail.value)
+}
+
+/**
+ * 切换自动播放
+ */
+function toggleAutoPlay(e: UniSwitchChangeEvent): void {
+	settings.value.autoPlay = e.detail.value
+	uni.setStorageSync('autoPlay', e.detail.value)
+}
+
+/**
+ * 处理设置项点击
+ */
+function handleSetting(type: string): void {
+	console.log('设置项:', type)
+}
+
+/**
+ * 跳转到生词本
+ */
+function goToVocabulary(): void {
+	uni.switchTab({
+		url: '/pages/vocabulary/vocabulary'
+	})
+}
+
+/**
+ * 跳转到学习页面
+ */
+function goToStudy(): void {
+	uni.navigateTo({
+		url: '/pages/study/study'
+	})
+}
+
+/**
+ * 显示关于我们
+ */
+function showAbout(): void {
+	uni.showModal({
+		title: '关于我们',
+		content: '日语歌学习小程序\n通过日语歌曲学习日语词汇的智能学习工具',
+		showCancel: false
+	})
+}
+
+/**
+ * 显示版权声明
+ */
+function showCopyright(): void {
+	uni.showModal({
+		title: '版权声明',
+		content: '1. 本应用是歌词学习工具，不提供音乐播放服务\n2. 歌词内容来源于公开网络，仅供学习参考\n3. 用户应自行获取合法的音乐播放渠道\n4. 如有版权问题，请联系我们删除相关内容',
+		showCancel: false
+	})
+}
+
+/**
+ * 加载用户信息
+ */
+function loadUserInfo(): void {
+	const data = { action: 'getInfo' } as UTSJSONObject
+	
+	callCloudFunction<UserResult>('user', data).then((result: UserResult) => {
+		if (result.user != null) {
+			const user = result.user!
+			userInfo.value = {
+				nickname: user.nickname ?? '',
+				avatar: user.avatar ?? '',
+				level: user.level ?? 'N3'
+			}
+		}
+	}).catch((err: any | null) => {
+		console.error('加载用户信息失败:', err)
+	})
+}
+
+/**
+ * 加载统计数据
+ */
+function loadStats(): void {
+	// 从生词本统计
+	stats.value.totalWords = vocabStats.value.total
+	stats.value.masteredWords = vocabStats.value.mastered
+	
+	// 学习天数可以从学习记录中计算
+	// 这里简化处理
+	stats.value.studyDays = 7
+}
+
+onMounted(() => {
+	// 加载本地设置
+	const showFurigana = uni.getStorageSync('showFurigana')
+	if (showFurigana != null) {
+		settings.value.showFurigana = showFurigana as boolean
+	}
+	const autoPlay = uni.getStorageSync('autoPlay')
+	if (autoPlay != null) {
+		settings.value.autoPlay = autoPlay as boolean
+	}
+	
+	loadUserInfo()
+	loadStats()
+})
+</script>
+
+<style scoped>
+.profile-page {
+	min-height: 100vh;
+	background-color: #f5f5f5;
+}
+
+.user-section {
+	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	padding: 60rpx 30rpx;
+	text-align: center;
+}
+
+.avatar {
+	width: 120rpx;
+	height: 120rpx;
+	border-radius: 60rpx;
+	border: 4rpx solid #ffffff;
+	margin-bottom: 24rpx;
+}
+
+.nickname {
+	display: block;
+	font-size: 36rpx;
+	font-weight: bold;
+	color: #ffffff;
+	margin-bottom: 12rpx;
+}
+
+.level {
+	display: block;
+	font-size: 26rpx;
+	color: rgba(255, 255, 255, 0.8);
+}
+
+.settings-section {
+	background: #ffffff;
+	margin: 20rpx;
+	border-radius: 16rpx;
+	padding: 24rpx;
+	margin-bottom: 20rpx;
+}
+
+.setting-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 24rpx 0;
+	border-bottom: 1rpx solid #f0f0f0;
+}
+
+.setting-item:last-child {
+	border-bottom: none;
+}
+
+.setting-label {
+	font-size: 28rpx;
+	color: #333333;
+}
+
+.menu-section {
+	background: #ffffff;
+	margin: 0 20rpx 20rpx;
+	border-radius: 16rpx;
+	overflow: hidden;
+}
+
+.menu-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 32rpx 24rpx;
+	border-bottom: 1rpx solid #f0f0f0;
+}
+
+.menu-item:last-child {
+	border-bottom: none;
+}
+
+.menu-icon {
+	font-size: 40rpx;
+	margin-right: 24rpx;
+}
+
+.menu-label {
+	flex: 1;
+	font-size: 28rpx;
+	color: #333333;
+}
+
+.menu-arrow {
+	font-size: 32rpx;
+	color: #cccccc;
+}
+
+.stats-section {
+	display: flex;
+	flex-direction: row;
+	gap: 20rpx;
+	padding: 0 20rpx;
+	margin-bottom: 40rpx;
+}
+
+.stat-item {
+	flex: 1;
+	background: #ffffff;
+	padding: 32rpx 24rpx;
+	border-radius: 16rpx;
+	text-align: center;
+}
+
+.stat-value {
+	display: block;
+	font-size: 48rpx;
+	font-weight: bold;
+	color: #007aff;
+	margin-bottom: 12rpx;
+}
+
+.stat-label {
+	display: block;
+	font-size: 24rpx;
+	color: #999999;
+}
+</style>

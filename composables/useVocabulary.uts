@@ -1,0 +1,206 @@
+/**
+ * 生词本相关 composable
+ */
+
+import { ref, computed } from 'vue'
+import { Vocabulary, VocabularySource } from '../types/index.uts'
+import { callCloudFunction } from '../utils/cloud.uts'
+
+/**
+ * 云函数返回的生词列表类型
+ */
+type VocabularyListResult = {
+  vocabulary: Vocabulary[]
+}
+
+/**
+ * 云函数返回的操作结果类型
+ */
+type VocabularyActionResult = {
+  success: boolean
+}
+
+/**
+ * 统计数据类型
+ */
+type VocabularyStats = {
+  total: number
+  newWords: number
+  learning: number
+  mastered: number
+}
+
+/**
+ * 添加生词的数据类型
+ */
+type AddWordData = {
+  word: string
+  reading: string
+  meaning: string
+  level: string
+  source: VocabularySource | null
+  mastery: number
+  reviewCount: number
+}
+
+export function useVocabulary() {
+  const vocabularyList = ref<Vocabulary[]>([])
+  const loading = ref<boolean>(false)
+  const error = ref<string | null>(null)
+  const filterLevel = ref<string>('all')
+  const filterMastery = ref<string>('all')
+
+  /**
+   * 加载生词本
+   */
+  const loadVocabulary = (): Promise<void> => {
+    loading.value = true
+    error.value = null
+    
+    const data = { action: 'list' } as UTSJSONObject
+    
+    return callCloudFunction<VocabularyListResult>('vocabulary', data).then((result: VocabularyListResult) => {
+      vocabularyList.value = result.vocabulary ?? []
+    }).catch((err: any | null) => {
+      if (err != null) {
+        error.value = (err as Error).message ?? '加载生词本失败'
+      } else {
+        error.value = '加载生词本失败'
+      }
+      console.error('加载生词本失败:', err)
+    }).finally(() => {
+      loading.value = false
+    })
+  }
+
+  /**
+   * 添加生词
+   */
+  const addWord = (word: AddWordData): Promise<boolean> => {
+    const data = {
+      action: 'add',
+      word: word
+    } as UTSJSONObject
+    
+    return callCloudFunction<VocabularyActionResult>('vocabulary', data).then((result: VocabularyActionResult) => {
+      if (result.success) {
+        loadVocabulary()
+        return true
+      }
+      return false
+    }).catch((err: any | null) => {
+      console.error('添加生词失败:', err)
+      return false
+    })
+  }
+
+  /**
+   * 更新生词掌握度
+   */
+  const updateMastery = (wordId: string, mastery: number): Promise<boolean> => {
+    const data = {
+      action: 'update',
+      wordId: wordId,
+      mastery: mastery
+    } as UTSJSONObject
+    
+    return callCloudFunction<VocabularyActionResult>('vocabulary', data).then(() => {
+      loadVocabulary()
+      return true
+    }).catch((err: any | null) => {
+      console.error('更新掌握度失败:', err)
+      return false
+    })
+  }
+
+  /**
+   * 删除生词
+   */
+  const removeWord = (wordId: string): Promise<boolean> => {
+    const data = {
+      action: 'remove',
+      wordId: wordId
+    } as UTSJSONObject
+    
+    return callCloudFunction<VocabularyActionResult>('vocabulary', data).then(() => {
+      loadVocabulary()
+      return true
+    }).catch((err: any | null) => {
+      console.error('删除生词失败:', err)
+      return false
+    })
+  }
+
+  /**
+   * 获取今日待学习生词
+   */
+  const todayWords = computed<Vocabulary[]>(() => {
+    return vocabularyList.value.filter((word: Vocabulary): boolean => {
+      // 掌握度为 0-2 的生词
+      if (word.mastery < 3) return true
+      
+      // 超过 7 天未复习的生词
+      if (word.lastReviewAt != null) {
+        const daysSinceReview = (Date.now() - word.lastReviewAt!) / (1000 * 60 * 60 * 24)
+        return daysSinceReview > 7
+      }
+      
+      return false
+    })
+  })
+
+  /**
+   * 过滤后的生词列表
+   */
+  const filteredVocabulary = computed<Vocabulary[]>(() => {
+    let list = vocabularyList.value
+    
+    // 按等级过滤
+    if (filterLevel.value != 'all') {
+      list = list.filter((word: Vocabulary): boolean => word.level == filterLevel.value)
+    }
+    
+    // 按掌握度过滤
+    if (filterMastery.value == 'new') {
+      list = list.filter((word: Vocabulary): boolean => word.mastery == 0)
+    } else if (filterMastery.value == 'learning') {
+      list = list.filter((word: Vocabulary): boolean => word.mastery > 0 && word.mastery < 5)
+    } else if (filterMastery.value == 'mastered') {
+      list = list.filter((word: Vocabulary): boolean => word.mastery >= 5)
+    }
+    
+    return list
+  })
+
+  /**
+   * 统计数据
+   */
+  const stats = computed<VocabularyStats>(() => {
+    const total = vocabularyList.value.length
+    const newWords = vocabularyList.value.filter((w: Vocabulary): boolean => w.mastery == 0).length
+    const learning = vocabularyList.value.filter((w: Vocabulary): boolean => w.mastery > 0 && w.mastery < 5).length
+    const mastered = vocabularyList.value.filter((w: Vocabulary): boolean => w.mastery >= 5).length
+    
+    return {
+      total: total,
+      newWords: newWords,
+      learning: learning,
+      mastered: mastered
+    }
+  })
+
+  return {
+    vocabularyList,
+    loading,
+    error,
+    filterLevel,
+    filterMastery,
+    todayWords,
+    filteredVocabulary,
+    stats,
+    loadVocabulary,
+    addWord,
+    updateMastery,
+    removeWord
+  }
+}

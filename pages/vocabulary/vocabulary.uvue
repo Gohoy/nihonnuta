@@ -1,0 +1,306 @@
+<template>
+	<view class="vocabulary-page">
+		<!-- 统计卡片 -->
+		<view class="stats-container">
+			<view class="stat-card">
+				<text class="stat-value">{{ stats.total }}</text>
+				<text class="stat-label">总生词</text>
+			</view>
+			<view class="stat-card">
+				<text class="stat-value">{{ stats.newWords }}</text>
+				<text class="stat-label">新词</text>
+			</view>
+			<view class="stat-card">
+				<text class="stat-value">{{ stats.learning }}</text>
+				<text class="stat-label">学习中</text>
+			</view>
+			<view class="stat-card">
+				<text class="stat-value">{{ stats.mastered }}</text>
+				<text class="stat-label">已掌握</text>
+			</view>
+		</view>
+
+		<!-- 开始学习按钮 -->
+		<view v-if="todayWords.length > 0" class="study-btn-container">
+			<button class="study-btn" @click="goToStudy">
+				开始学习 ({{ todayWords.length }})
+			</button>
+		</view>
+
+		<!-- 加载状态 -->
+		<view v-if="loading" class="loading-container">
+			<text>加载中...</text>
+		</view>
+
+		<!-- 生词列表 -->
+		<view v-if="!loading && filteredVocabulary.length > 0" class="vocabulary-list">
+			<view
+				v-for="word in filteredVocabulary"
+				:key="word._id"
+				class="word-item"
+				@click="showWordDetail(word)"
+			>
+				<view class="word-main">
+					<view class="word-text">
+						<text class="word-kanji">{{ word.word }}</text>
+						<text class="word-reading">{{ word.reading }}</text>
+					</view>
+					<view class="word-info">
+						<text class="word-meaning">{{ word.meaning }}</text>
+						<view class="word-meta">
+							<text class="word-level" :class="`level-${word.level}`">
+								{{ word.level }}
+							</text>
+							<text class="word-mastery">掌握度: {{ word.mastery }}/5</text>
+						</view>
+					</view>
+				</view>
+				<view class="word-action">
+					<text class="icon">→</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 空状态 -->
+		<view v-if="!loading && filteredVocabulary.length === 0" class="empty-container">
+			<text>暂无生词</text>
+			<button class="add-btn" @click="goToSearch">去搜索歌曲添加生词</button>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+import { onMounted } from 'vue'
+import { useVocabulary } from '../../composables/useVocabulary.uts'
+import { Vocabulary } from '../../types/index.uts'
+
+const {
+	vocabularyList,
+	loading,
+	filterLevel,
+	filterMastery,
+	todayWords,
+	filteredVocabulary,
+	stats,
+	loadVocabulary
+} = useVocabulary()
+
+/**
+ * 显示单词详情
+ */
+function showWordDetail(word: Vocabulary): void {
+	uni.navigateTo({
+		url: `/pages/study/study?wordId=${word._id}`
+	})
+}
+
+/**
+ * 跳转到学习页面
+ */
+function goToStudy(): void {
+	uni.navigateTo({
+		url: '/pages/study/study'
+	})
+}
+
+/**
+ * 跳转到搜索页面
+ */
+function goToSearch(): void {
+	uni.switchTab({
+		url: '/pages/index/index'
+	})
+}
+
+onMounted(() => {
+	loadVocabulary()
+})
+
+// 下拉刷新
+function onPullDownRefresh(): void {
+	loadVocabulary().finally(() => {
+		uni.stopPullDownRefresh()
+	})
+}
+
+// 导出下拉刷新函数供页面使用
+defineExpose({
+	onPullDownRefresh
+})
+</script>
+
+<style scoped>
+.vocabulary-page {
+	min-height: 100vh;
+	background-color: #f5f5f5;
+	padding-bottom: 40rpx;
+}
+
+.stats-container {
+	display: flex;
+	flex-direction: row;
+	gap: 20rpx;
+	padding: 20rpx;
+	background: #ffffff;
+	margin-bottom: 20rpx;
+}
+
+.stat-card {
+	flex: 1;
+	text-align: center;
+	padding: 24rpx;
+	background: #f5f5f5;
+	border-radius: 12rpx;
+}
+
+.stat-value {
+	display: block;
+	font-size: 40rpx;
+	font-weight: bold;
+	color: #007aff;
+	margin-bottom: 8rpx;
+}
+
+.stat-label {
+	display: block;
+	font-size: 24rpx;
+	color: #999999;
+}
+
+.study-btn-container {
+	padding: 0 20rpx;
+	margin-bottom: 20rpx;
+}
+
+.study-btn {
+	width: 100%;
+	background: #007aff;
+	color: #ffffff;
+	border-radius: 12rpx;
+	padding: 28rpx;
+	font-size: 32rpx;
+	font-weight: bold;
+}
+
+.loading-container,
+.empty-container {
+	text-align: center;
+	padding: 100rpx 0;
+	color: #999999;
+	font-size: 28rpx;
+}
+
+.add-btn {
+	margin-top: 40rpx;
+	background: #007aff;
+	color: #ffffff;
+	border-radius: 8rpx;
+	padding: 20rpx 40rpx;
+	font-size: 28rpx;
+}
+
+.vocabulary-list {
+	padding: 0 20rpx;
+}
+
+.word-item {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	background: #ffffff;
+	padding: 24rpx;
+	margin-bottom: 20rpx;
+	border-radius: 16rpx;
+}
+
+.word-main {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+}
+
+.word-text {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 16rpx;
+}
+
+.word-kanji {
+	font-size: 36rpx;
+	font-weight: bold;
+	color: #333333;
+}
+
+.word-reading {
+	font-size: 28rpx;
+	color: #666666;
+}
+
+.word-info {
+	display: flex;
+	flex-direction: column;
+	gap: 8rpx;
+}
+
+.word-meaning {
+	font-size: 28rpx;
+	color: #333333;
+}
+
+.word-meta {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.word-level {
+	padding: 4rpx 12rpx;
+	border-radius: 4rpx;
+	font-size: 22rpx;
+	font-weight: 500;
+}
+
+.word-level.level-N5 {
+	background: #e8f5e9;
+	color: #2e7d32;
+}
+
+.word-level.level-N4 {
+	background: #e3f2fd;
+	color: #1565c0;
+}
+
+.word-level.level-N3 {
+	background: #fff3e0;
+	color: #ef6c00;
+}
+
+.word-level.level-N2 {
+	background: #fce4ec;
+	color: #c2185b;
+}
+
+.word-level.level-N1 {
+	background: #f3e5f5;
+	color: #7b1fa2;
+}
+
+.word-mastery {
+	font-size: 24rpx;
+	color: #999999;
+}
+
+.word-action {
+	width: 60rpx;
+	text-align: center;
+}
+
+.icon {
+	font-size: 32rpx;
+	color: #cccccc;
+}
+</style>

@@ -1,0 +1,364 @@
+<template>
+	<view class="song-page">
+		<!-- 歌曲信息 -->
+		<view class="song-header">
+			<text class="song-title">{{ song?.name || '加载中...' }}</text>
+			<text class="song-artist">{{ song?.artist || '' }}</text>
+		</view>
+
+		<!-- 上传音频按钮 -->
+		<view v-if="!song?.audioUrl" class="upload-section">
+			<button class="upload-btn" @click="handleUploadAudio">
+				上传音频文件
+			</button>
+		</view>
+
+		<!-- 加载状态 -->
+		<view v-if="loading" class="loading-container">
+			<text>加载中...</text>
+		</view>
+
+		<!-- 错误提示 -->
+		<view v-if="error" class="error-container">
+			<text>{{ error }}</text>
+		</view>
+
+		<!-- 歌词列表 -->
+		<scroll-view
+			v-if="!loading && !error"
+			class="lyrics-container"
+			scroll-y
+			:scroll-top="scrollTop"
+			:scroll-with-animation="true"
+		>
+			<view
+				v-for="(line, index) in mergedLyrics"
+				:key="index"
+				class="lyric-line"
+				:class="{ active: currentLineIndex === index }"
+				@click="handleLineClick(line, index)"
+			>
+				<!-- 原文 -->
+				<view class="japanese-text">
+					{{ line.text }}
+				</view>
+
+				<!-- 翻译 -->
+				<view v-if="line.translation" class="translation-text">
+					{{ line.translation }}
+				</view>
+
+				<!-- 生词标注 -->
+				<view v-if="getLineNewWords(index).length > 0" class="new-words">
+					<view
+						v-for="word in getLineNewWords(index)"
+						:key="word.word"
+						class="word-tag"
+						:class="`level-${word.level}`"
+						@click.stop="showWordDetail(word)"
+					>
+						{{ word.word }}
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+	</view>
+</template>
+
+<script setup lang="uts">
+import { ref, onMounted, watch } from 'vue'
+import { useLyrics } from '../../composables/useLyrics.uts'
+import { Token, LyricLine, VocabularySource } from '../../types/index.uts'
+import { callCloudFunction } from '../../utils/cloud.uts'
+
+// 定义 props 类型
+type Props = {
+	songId: string | null
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	songId: null
+})
+
+const { 
+	song, 
+	mergedLyrics, 
+	analysis, 
+	loading, 
+	error, 
+	currentLineIndex,
+	loadLyrics,
+	updateCurrentTime,
+	getLineNewWords
+} = useLyrics()
+
+const scrollTop = ref<number>(0)
+const showWordPopup = ref<boolean>(false)
+const selectedWord = ref<Token | null>(null)
+
+/**
+ * 滚动到当前行
+ */
+function scrollToCurrentLine(): void {
+	if (currentLineIndex.value >= 0) {
+		scrollTop.value = currentLineIndex.value * 120
+	}
+}
+
+/**
+ * 点击歌词行
+ */
+function handleLineClick(line: LyricLine, index: number): void {
+	console.log('点击歌词行:', index)
+}
+
+/**
+ * 显示单词详情
+ */
+function showWordDetail(word: Token): void {
+	selectedWord.value = word
+	// 添加到生词本
+	handleAddToVocabulary(word)
+}
+
+/**
+ * 添加到生词本
+ */
+function handleAddToVocabulary(word: Token): void {
+	const currentSong = song.value
+	const lyrics = mergedLyrics.value
+	const lineIndex = currentLineIndex.value
+	
+	const source: VocabularySource = {
+		songId: currentSong?.id ?? 0,
+		songName: currentSong?.name ?? '',
+		lyricLine: lineIndex >= 0 && lineIndex < lyrics.length ? lyrics[lineIndex].text : ''
+	}
+	
+	const data = {
+		action: 'add',
+		word: {
+			word: word.word,
+			reading: word.reading,
+			meaning: word.meaning,
+			level: word.level,
+			source: source,
+			mastery: 0,
+			reviewCount: 0
+		}
+	} as UTSJSONObject
+	
+	callCloudFunction<UTSJSONObject>('vocabulary', data).then(() => {
+		uni.showToast({
+			title: '已添加到生词本',
+			icon: 'success'
+		})
+	}).catch((err: any | null) => {
+		console.error('添加生词失败:', err)
+		uni.showToast({
+			title: '添加失败',
+			icon: 'error'
+		})
+	})
+}
+
+/**
+ * 上传音频
+ */
+function handleUploadAudio(): void {
+	const currentSong = song.value
+	if (currentSong == null) return
+	
+	// #ifdef MP-WEIXIN
+	uni.chooseMessageFile({
+		count: 1,
+		type: 'file',
+		extension: ['.mp3', '.m4a'],
+		success: (res) => {
+			if (res.tempFiles.length > 0) {
+				const filePath = res.tempFiles[0].path
+				const data = {
+					action: 'upload',
+					songId: currentSong.id,
+					filePath: filePath
+				} as UTSJSONObject
+				
+				callCloudFunction<UTSJSONObject>('audio', data).then(() => {
+					uni.showToast({
+						title: '上传成功',
+						icon: 'success'
+					})
+					
+					// 重新加载歌曲信息
+					loadLyrics(currentSong.id)
+				}).catch((err: any | null) => {
+					console.error('上传失败:', err)
+					uni.showToast({
+						title: '上传失败',
+						icon: 'error'
+					})
+				})
+			}
+		},
+		fail: (err) => {
+			console.error('选择文件失败:', err)
+		}
+	})
+	// #endif
+}
+
+onMounted(() => {
+	let songIdValue: number | null = null
+	
+	if (props.songId != null) {
+		songIdValue = parseInt(props.songId!)
+	} else {
+		const stored = uni.getStorageSync('currentSongId')
+		if (stored != null) {
+			songIdValue = stored as number
+		}
+	}
+	
+	if (songIdValue != null && songIdValue > 0) {
+		loadLyrics(songIdValue)
+	}
+})
+
+// 监听当前行变化，自动滚动
+watch(currentLineIndex, () => {
+	scrollToCurrentLine()
+})
+</script>
+
+<style scoped>
+.song-page {
+	min-height: 100vh;
+	background-color: #f5f5f5;
+}
+
+.song-header {
+	background: #ffffff;
+	padding: 40rpx 30rpx;
+	text-align: center;
+	border-bottom: 1rpx solid #f0f0f0;
+}
+
+.song-title {
+	display: block;
+	font-size: 40rpx;
+	font-weight: bold;
+	color: #333333;
+	margin-bottom: 12rpx;
+}
+
+.song-artist {
+	display: block;
+	font-size: 28rpx;
+	color: #999999;
+}
+
+.upload-section {
+	padding: 30rpx;
+	background: #ffffff;
+	margin: 20rpx;
+	border-radius: 16rpx;
+}
+
+.upload-btn {
+	width: 100%;
+	background: #007aff;
+	color: #ffffff;
+	border-radius: 8rpx;
+	padding: 24rpx;
+	font-size: 28rpx;
+}
+
+.loading-container,
+.error-container {
+	text-align: center;
+	padding: 100rpx 0;
+	color: #999999;
+	font-size: 28rpx;
+}
+
+.error-container {
+	color: #ff3b30;
+}
+
+.lyrics-container {
+	height: calc(100vh - 400rpx);
+	padding: 20rpx;
+}
+
+.lyric-line {
+	padding: 24rpx;
+	margin-bottom: 20rpx;
+	background: #ffffff;
+	border-radius: 16rpx;
+	transition: all 0.3s;
+}
+
+.lyric-line.active {
+	background: rgba(0, 122, 255, 0.1);
+	border-left: 4rpx solid #007aff;
+}
+
+.japanese-text {
+	font-size: 36rpx;
+	line-height: 1.8;
+	color: #333333;
+	margin-bottom: 12rpx;
+}
+
+.translation-text {
+	font-size: 28rpx;
+	color: #666666;
+	line-height: 1.6;
+	margin-bottom: 12rpx;
+}
+
+.new-words {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12rpx;
+	margin-top: 12rpx;
+}
+
+.word-tag {
+	display: inline-block;
+	padding: 8rpx 16rpx;
+	border-radius: 8rpx;
+	font-size: 24rpx;
+	font-weight: 500;
+}
+
+.word-tag.level-N5 {
+	background: #e8f5e9;
+	color: #2e7d32;
+}
+
+.word-tag.level-N4 {
+	background: #e3f2fd;
+	color: #1565c0;
+}
+
+.word-tag.level-N3 {
+	background: #fff3e0;
+	color: #ef6c00;
+}
+
+.word-tag.level-N2 {
+	background: #fce4ec;
+	color: #c2185b;
+}
+
+.word-tag.level-N1 {
+	background: #f3e5f5;
+	color: #7b1fa2;
+}
+
+.word-tag.level-unknown {
+	background: #f5f5f5;
+	color: #666666;
+}
+</style>

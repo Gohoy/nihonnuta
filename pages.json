@@ -1,0 +1,62 @@
+{
+	"pages": [
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "搜索歌曲"
+			}
+		},
+		{
+			"path": "pages/song/song",
+			"style": {
+				"navigationBarTitleText": "歌词学习"
+			}
+		},
+		{
+			"path": "pages/vocabulary/vocabulary",
+			"style": {
+				"navigationBarTitleText": "生词本",
+				"enablePullDownRefresh": true
+			}
+		},
+		{
+			"path": "pages/study/study",
+			"style": {
+				"navigationBarTitleText": "背词"
+			}
+		},
+		{
+			"path": "pages/profile/profile",
+			"style": {
+				"navigationBarTitleText": "个人中心"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "日语歌学习",
+		"navigationBarBackgroundColor": "#ffffff",
+		"backgroundColor": "#f5f5f5"
+	},
+	"tabBar": {
+		"color": "#7A7E83",
+		"selectedColor": "#007aff",
+		"borderStyle": "black",
+		"backgroundColor": "#ffffff",
+		"list": [
+			{
+				"pagePath": "pages/index/index",
+				"text": "搜索"
+			},
+			{
+				"pagePath": "pages/vocabulary/vocabulary",
+				"text": "生词本"
+			},
+			{
+				"pagePath": "pages/profile/profile",
+				"text": "我的"
+			}
+		]
+	},
+	"uniIdRouter": {}
+}

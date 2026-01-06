@@ -1,0 +1,121 @@
+/**
+ * 歌词相关 composable
+ */
+
+import { ref, computed } from 'vue'
+import { Song, LyricLine, LyricAnalysis, Token } from '../types/index.uts'
+import { parseLyric, mergeLyrics, getCurrentLyricIndex } from '../utils/lyric-parser.uts'
+import { callCloudFunction } from '../utils/cloud.uts'
+
+/**
+ * 云函数返回的歌词数据类型
+ */
+type LyricsResult = {
+  song: Song
+  lyric: string
+  tlyric: string | null
+  klyric: string | null
+}
+
+/**
+ * 云函数返回的分析数据类型
+ */
+type AnalysisResult = {
+  analysis: LyricAnalysis[]
+  cached: boolean
+}
+
+export function useLyrics() {
+  const song = ref<Song | null>(null)
+  const originalLyrics = ref<LyricLine[]>([])
+  const translationLyrics = ref<LyricLine[]>([])
+  const mergedLyrics = ref<LyricLine[]>([])
+  const analysis = ref<LyricAnalysis[]>([])
+  const loading = ref<boolean>(false)
+  const error = ref<string | null>(null)
+  const currentTime = ref<number>(0)
+  const currentLineIndex = ref<number>(-1)
+
+  /**
+   * 加载歌词
+   */
+  const loadLyrics = (songId: number): void => {
+    loading.value = true
+    error.value = null
+    
+    const data = { songId: songId } as UTSJSONObject
+    
+    callCloudFunction<LyricsResult>('lyrics', data).then((result: LyricsResult) => {
+      song.value = result.song
+      originalLyrics.value = parseLyric(result.lyric ?? '')
+      translationLyrics.value = parseLyric(result.tlyric ?? '')
+      mergedLyrics.value = mergeLyrics(originalLyrics.value, translationLyrics.value)
+      
+      // 获取分析结果
+      loadAnalysis(songId, result.lyric ?? '')
+    }).catch((err: any | null) => {
+      if (err != null) {
+        error.value = (err as Error).message ?? '加载歌词失败'
+      } else {
+        error.value = '加载歌词失败'
+      }
+      console.error('加载歌词失败:', err)
+    }).finally(() => {
+      loading.value = false
+    })
+  }
+
+  /**
+   * 加载分词分析
+   */
+  const loadAnalysis = (songId: number, lyrics: string): void => {
+    const data = { songId: songId, lyrics: lyrics } as UTSJSONObject
+    
+    callCloudFunction<AnalysisResult>('analyze', data).then((result: AnalysisResult) => {
+      analysis.value = result.analysis ?? []
+    }).catch((err: any | null) => {
+      console.error('加载分析失败:', err)
+    })
+  }
+
+  /**
+   * 更新当前播放时间
+   */
+  const updateCurrentTime = (time: number): void => {
+    currentTime.value = time
+    currentLineIndex.value = getCurrentLyricIndex(originalLyrics.value, time)
+  }
+
+  /**
+   * 获取当前行的分析结果
+   */
+  const getCurrentLineAnalysis = computed<LyricAnalysis | null>(() => {
+    if (currentLineIndex.value < 0) return null
+    const found = analysis.value.find((a: LyricAnalysis): boolean => a.lineIndex == currentLineIndex.value)
+    return found ?? null
+  })
+
+  /**
+   * 获取指定行的生词
+   */
+  const getLineNewWords = (lineIndex: number): Token[] => {
+    const lineAnalysis = analysis.value.find((a: LyricAnalysis): boolean => a.lineIndex == lineIndex)
+    return lineAnalysis?.newWords ?? []
+  }
+
+  return {
+    song,
+    originalLyrics,
+    translationLyrics,
+    mergedLyrics,
+    analysis,
+    loading,
+    error,
+    currentTime,
+    currentLineIndex,
+    loadLyrics,
+    updateCurrentTime,
+    getCurrentLineAnalysis,
+    getLineNewWords
+  }
+}

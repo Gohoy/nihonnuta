@@ -1,0 +1,214 @@
+<template>
+	<view class="audio-player">
+		<view class="player-controls">
+			<button class="control-btn" @click="togglePlay">
+				<text class="icon">{{ playing ? '⏸' : '▶' }}</text>
+			</button>
+			<view class="progress-container">
+				<view class="progress-bar" @click="handleProgressClick">
+					<view class="progress-fill" :style="{ width: progressPercent + '%' }"></view>
+				</view>
+				<view class="time-info">
+					<text class="time-text">{{ formatTime(currentTime) }}</text>
+					<text class="time-text">{{ formatTime(duration) }}</text>
+				</view>
+			</view>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
+import { Song } from '../../types/index.uts'
+
+// 定义 props 类型
+type Props = {
+	src: string
+	song: Song
+}
+
+const props = defineProps<Props>()
+
+// 定义 emits
+const emit = defineEmits<{
+	timeupdate: [time: number]
+}>()
+
+const playing = ref<boolean>(false)
+const currentTime = ref<number>(0)
+const duration = ref<number>(0)
+let audioContext: UniBackgroundAudioManager | null = null
+
+const progressPercent = computed<number>(() => {
+	if (duration.value == 0) return 0
+	return (currentTime.value / duration.value) * 100
+})
+
+/**
+ * 初始化音频
+ */
+function initAudio(): void {
+	// #ifdef MP-WEIXIN
+	if (audioContext == null) {
+		audioContext = uni.getBackgroundAudioManager()
+		
+		audioContext!.title = props.song.name
+		audioContext!.singer = props.song.artist
+		audioContext!.src = props.src
+		
+		audioContext!.onPlay(() => {
+			playing.value = true
+		})
+		
+		audioContext!.onPause(() => {
+			playing.value = false
+		})
+		
+		audioContext!.onStop(() => {
+			playing.value = false
+			currentTime.value = 0
+		})
+		
+		audioContext!.onTimeUpdate(() => {
+			if (audioContext != null) {
+				currentTime.value = audioContext!.currentTime ?? 0
+				emit('timeupdate', currentTime.value)
+			}
+		})
+		
+		audioContext!.onEnded(() => {
+			playing.value = false
+			currentTime.value = 0
+		})
+		
+		audioContext!.onCanplay(() => {
+			if (audioContext != null) {
+				duration.value = audioContext!.duration ?? 0
+			}
+		})
+	}
+	// #endif
+}
+
+/**
+ * 切换播放/暂停
+ */
+function togglePlay(): void {
+	if (audioContext == null) {
+		initAudio()
+		return
+	}
+	
+	if (playing.value) {
+		audioContext!.pause()
+	} else {
+		audioContext!.play()
+	}
+}
+
+/**
+ * 点击进度条
+ */
+function handleProgressClick(e: UniPointerEvent): void {
+	if (audioContext == null || duration.value == 0) return
+	
+	// 计算点击位置对应的时间
+	// 注意：这里需要根据实际情况调整
+	const percent = 0.5  // 简化处理
+	const time = percent * duration.value
+	
+	audioContext!.seek(time)
+	currentTime.value = time
+}
+
+/**
+ * 格式化时间
+ */
+function formatTime(seconds: number): string {
+	const mins = Math.floor(seconds / 60)
+	const secs = Math.floor(seconds % 60)
+	const minsStr = mins < 10 ? '0' + mins.toString() : mins.toString()
+	const secsStr = secs < 10 ? '0' + secs.toString() : secs.toString()
+	return minsStr + ':' + secsStr
+}
+
+onMounted(() => {
+	initAudio()
+})
+
+onUnmounted(() => {
+	if (audioContext != null) {
+		audioContext!.stop()
+	}
+})
+
+watch(() => props.src, () => {
+	if (audioContext != null && props.src.length > 0) {
+		audioContext!.src = props.src
+	}
+})
+</script>
+
+<style scoped>
+.audio-player {
+	background: #ffffff;
+	padding: 30rpx;
+	margin: 20rpx;
+	border-radius: 16rpx;
+}
+
+.player-controls {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 24rpx;
+}
+
+.control-btn {
+	width: 80rpx;
+	height: 80rpx;
+	border-radius: 40rpx;
+	background: #007aff;
+	color: #ffffff;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: none;
+	padding: 0;
+}
+
+.icon {
+	font-size: 32rpx;
+}
+
+.progress-container {
+	flex: 1;
+}
+
+.progress-bar {
+	width: 100%;
+	height: 8rpx;
+	background: #f0f0f0;
+	border-radius: 4rpx;
+	position: relative;
+	margin-bottom: 12rpx;
+}
+
+.progress-fill {
+	height: 100%;
+	background: #007aff;
+	border-radius: 4rpx;
+	transition: width 0.1s;
+}
+
+.time-info {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+}
+
+.time-text {
+	font-size: 24rpx;
+	color: #999999;
+}
+</style>

@@ -1,0 +1,104 @@
+/**
+ * 类型定义
+ * 注意：UTS 中使用 type 定义类型，interface 主要用于定义接口
+ */
+
+/**
+ * 歌曲信息
+ */
+export type Song = {
+  id: number
+  name: string
+  artist: string
+  album: string | null
+  duration: number | null
+  audioUrl: string | null
+}
+
+/**
+ * 歌词行
+ */
+export type LyricLine = {
+  time: number
+  text: string
+  translation: string | null
+}
+
+/**
+ * 分词单元
+ */
+export type Token = {
+  word: string
+  reading: string
+  meaning: string
+  level: string  // 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'unknown'
+  pos: string  // 词性
+}
+
+/**
+ * 歌词分析结果
+ */
+export type LyricAnalysis = {
+  lineIndex: number
+  tokens: Token[]
+  newWords: Token[]  // 生词
+}
+
+/**
+ * 生词来源
+ */
+export type VocabularySource = {
+  songId: number
+  songName: string
+  lyricLine: string
+}
+
+/**
+ * 生词本条目
+ */
+export type Vocabulary = {
+  _id: string | null
+  _openid: string | null
+  word: string
+  reading: string
+  meaning: string
+  level: string  // 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'unknown'
+  source: VocabularySource | null
+  mastery: number  // 掌握度 0-5
+  reviewCount: number
+  lastReviewAt: number | null
+  createdAt: number
+}
+
+/**
+ * 学习记录
+ */
+export type LearningRecord = {
+  _id: string | null
+  _openid: string | null
+  songId: number
+  wordsLearned: number
+  studyTime: number  // 秒
+  createdAt: number
+}
+
+/**
+ * 用户设置
+ */
+export type UserSettings = {
+  showFurigana: boolean
+  autoPlay: boolean
+}
+
+/**
+ * 用户信息
+ */
+export type User = {
+  _id: string | null
+  _openid: string | null
+  nickname: string | null
+  avatar: string | null
+  level: string | null  // 'N5' | 'N4' | 'N3' | 'N2' | 'N1'
+  settings: UserSettings | null
+  createdAt: number | null
+}

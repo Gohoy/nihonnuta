@@ -1,0 +1,155 @@
+<template>
+	<view class="word-card" @click="handleClick">
+		<view class="word-main">
+			<view class="word-text">
+				<text class="word-kanji">{{ word.word }}</text>
+				<text class="word-reading">{{ word.reading }}</text>
+			</view>
+			<view class="word-info">
+				<text class="word-meaning">{{ word.meaning }}</text>
+				<view class="word-meta">
+					<text class="word-level" :class="`level-${word.level}`">
+						{{ word.level }}
+					</text>
+					<text v-if="showMastery" class="word-mastery">
+						掌握度: {{ word.mastery }}/5
+					</text>
+				</view>
+			</view>
+		</view>
+		<view v-if="showArrow" class="word-action">
+			<text class="icon">→</text>
+		</view>
+	</view>
+</template>
+
+<script setup lang="uts">
+import { Vocabulary } from '../../types/index.uts'
+
+// 定义 props 类型
+type Props = {
+	word: Vocabulary
+	showMastery: boolean
+	showArrow: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), {
+	showMastery: false,
+	showArrow: false
+})
+
+// 定义 emits
+const emit = defineEmits<{
+	click: [word: Vocabulary]
+}>()
+
+/**
+ * 处理点击
+ */
+function handleClick(): void {
+	emit('click', props.word)
+}
+</script>
+
+<style scoped>
+.word-card {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	background: #ffffff;
+	padding: 24rpx;
+	margin-bottom: 20rpx;
+	border-radius: 16rpx;
+}
+
+.word-main {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 12rpx;
+}
+
+.word-text {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 16rpx;
+}
+
+.word-kanji {
+	font-size: 36rpx;
+	font-weight: bold;
+	color: #333333;
+}
+
+.word-reading {
+	font-size: 28rpx;
+	color: #666666;
+}
+
+.word-info {
+	display: flex;
+	flex-direction: column;
+	gap: 8rpx;
+}
+
+.word-meaning {
+	font-size: 28rpx;
+	color: #333333;
+}
+
+.word-meta {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16rpx;
+}
+
+.word-level {
+	padding: 4rpx 12rpx;
+	border-radius: 4rpx;
+	font-size: 22rpx;
+	font-weight: 500;
+}
+
+.word-level.level-N5 {
+	background: #e8f5e9;
+	color: #2e7d32;
+}
+
+.word-level.level-N4 {
+	background: #e3f2fd;
+	color: #1565c0;
+}
+
+.word-level.level-N3 {
+	background: #fff3e0;
+	color: #ef6c00;
+}
+
+.word-level.level-N2 {
+	background: #fce4ec;
+	color: #c2185b;
+}
+
+.word-level.level-N1 {
+	background: #f3e5f5;
+	color: #7b1fa2;
+}
+
+.word-mastery {
+	font-size: 24rpx;
+	color: #999999;
+}
+
+.word-action {
+	width: 60rpx;
+	text-align: center;
+}
+
+.icon {
+	font-size: 32rpx;
+	color: #cccccc;
+}
+</style>
